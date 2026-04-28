@@ -1,0 +1,6 @@
+streamlit
+llama-index
+openai
+faiss-cpu
+python-dotenv
+llama-index-readers-file
