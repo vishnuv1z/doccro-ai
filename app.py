@@ -4,11 +4,13 @@ from dotenv import load_dotenv
 from llama_index.core import VectorStoreIndex
 from llama_index.readers.file import PDFReader
 
-# Load API Key
+# ========== ENVIRONMENT SETUP ==========
+# Load API keys from .env file and set OpenAI API key for LLM
 load_dotenv()
 os.environ["OPENAI_API_KEY"] = os.getenv("OPENAI_API_KEY")
 
-# Page Config
+# ========== PAGE CONFIGURATION ==========
+# Configure Streamlit page settings (title, icon, layout)
 st.set_page_config(
     page_title="Doccro AI",
     page_icon="🔥",
@@ -100,8 +102,9 @@ h1 { text-align: center; color: white; }
 """, unsafe_allow_html=True)
 
 
+# ========== HELPER FUNCTION ==========
 def render_bubble(role, content):
-    """Render a single chat bubble as custom HTML."""
+    """Render a single chat bubble as custom HTML to display user and AI messages."""
     if role == "user":
         label, row_cls, bubble_cls = "You", "user-row", "user-bubble"
     else:
@@ -117,41 +120,49 @@ def render_bubble(role, content):
     )
 
 
-# Title
+# ========== PAGE HEADER ==========
+# Display app title and description
 st.title("Doccro AI")
 st.caption("Upload any PDF and chat with your documents")
 
-# Session State
+# ========== SESSION STATE INITIALIZATION ==========
+# Initialize session variables to persist data across page reruns
 if "messages" not in st.session_state:
-    st.session_state.messages = []
+    st.session_state.messages = []  # Store chat history
 if "query_engine" not in st.session_state:
-    st.session_state.query_engine = None
+    st.session_state.query_engine = None  # Vector search engine for PDF
 if "document_uploaded" not in st.session_state:
-    st.session_state.document_uploaded = False
+    st.session_state.document_uploaded = False  # Track if document is loaded
 if "uploaded_file_name" not in st.session_state:
-    st.session_state.uploaded_file_name = None
+    st.session_state.uploaded_file_name = None  # Track current document name
 
-# Sidebar
+# ========== SIDEBAR - FILE UPLOAD & CONTROLS ==========
 with st.sidebar:
     st.header("Upload Document")
     uploaded_file = st.file_uploader("Upload a PDF", type=["pdf"])
 
+    # Process uploaded PDF: extract text and create searchable index
     if uploaded_file and uploaded_file.name != st.session_state.uploaded_file_name:
+        # Save uploaded file locally
         with open(uploaded_file.name, "wb") as f:
             f.write(uploaded_file.getbuffer())
 
+        # Extract text from PDF
         with st.spinner("Reading PDF..."):
             reader = PDFReader()
             documents = reader.load_data(file=uploaded_file.name)
 
+        # Create vector index for semantic search using embeddings
         with st.spinner("Creating AI index..."):
             index = VectorStoreIndex.from_documents(documents)
             st.session_state.query_engine = index.as_query_engine()
 
+        # Update session state to reflect successful upload
         st.session_state.document_uploaded = True
         st.session_state.uploaded_file_name = uploaded_file.name
         st.success("Document Ready!")
 
+    # Button to clear chat history and reset to initial state
     if st.button("Clear Chat"):
         st.session_state.messages = []
         st.session_state.query_engine = None
@@ -163,19 +174,24 @@ with st.sidebar:
 for msg in st.session_state.messages:
     render_bubble(msg["role"], msg["content"])
 
-# Chat Input
+# Chat Input and AI responses
 if st.session_state.document_uploaded:
+    # Only show chat input if document is uploaded
     user_prompt = st.chat_input("Ask something about your document...")
 
     if user_prompt:
+        # Display user message and add to history
         st.session_state.messages.append({"role": "user", "content": user_prompt})
         render_bubble("user", user_prompt)
 
+        # Query the AI for an answer based on the document
         with st.spinner("Thinking..."):
             response = st.session_state.query_engine.query(user_prompt)
             answer = response.response
 
+        # Display AI response and add to history
         render_bubble("assistant", answer)
         st.session_state.messages.append({"role": "assistant", "content": answer})
 else:
+    # Prompt user to upload document if none is loaded
     st.info("Upload a PDF from the sidebar to begin.")
